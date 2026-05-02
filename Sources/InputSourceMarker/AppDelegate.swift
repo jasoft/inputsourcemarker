@@ -7,6 +7,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, InputSourceMonitorDelegate, 
     private var hudWindow: HUDWindow!
     
     private var currentElementFrame: NSRect?
+    private var lastInputSourceID: String?
+    private var lastShowTime: Date = Date.distantPast
     
     func applicationDidFinishLaunching(_ notification: Notification) {
         setupStatusItem()
@@ -18,9 +20,6 @@ class AppDelegate: NSObject, NSApplicationDelegate, InputSourceMonitorDelegate, 
         
         accessibilityMonitor = AccessibilityMonitor()
         accessibilityMonitor.delegate = self
-        
-        // Initial check
-        inputSourceMonitor.notifyCurrentInputSource()
     }
     
     private func setupStatusItem() {
@@ -36,19 +35,33 @@ class AppDelegate: NSObject, NSApplicationDelegate, InputSourceMonitorDelegate, 
         statusItem.menu = menu
     }
     
+    private func showHUD(name: String, force: Bool = false) {
+        let now = Date()
+        // Throttle: don't show more than once every 0.3 seconds unless forced
+        if !force && now.timeIntervalSince(lastShowTime) < 0.3 {
+            return
+        }
+        
+        lastShowTime = now
+        hudWindow.show(text: name, at: currentElementFrame)
+    }
+    
     // MARK: - InputSourceMonitorDelegate
     func inputSourceChanged(to name: String, id: String) {
-        hudWindow.show(text: name, at: currentElementFrame)
+        if id != lastInputSourceID {
+            lastInputSourceID = id
+            showHUD(name: name, force: true)
+        }
     }
     
     // MARK: - AccessibilityMonitorDelegate
     func focusedElementChanged(frame: NSRect?) {
+        let frameChanged = frame != currentElementFrame
         currentElementFrame = frame
-        // Optionally show HUD on focus change too? 
-        // User said: "当输入源变化、前台 App 变化、或焦点输入框变化时"
-        // Since we already captured inputSourceChanged, let's also show on focus change if it's a significant one.
-        // But to avoid flickering, maybe only show if it was nil before or different?
-        // Let's just show it to be safe as per user request.
-        inputSourceMonitor.notifyCurrentInputSource()
+        
+        if frameChanged {
+            // Focus changed, show HUD with current input source
+            inputSourceMonitor.notifyCurrentInputSource()
+        }
     }
 }

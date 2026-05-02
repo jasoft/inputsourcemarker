@@ -53,6 +53,19 @@ class AccessibilityMonitor {
     }
     
     func getElementFrame(_ element: AXUIElement) -> NSRect? {
+        // Try to get caret position first
+        var rangeValue: CFTypeRef?
+        if AXUIElementCopyAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, &rangeValue) == .success {
+            var rectValue: CFTypeRef?
+            if AXUIElementCopyParameterizedAttributeValue(element, kAXBoundsForRangeParameterizedAttribute as CFString, rangeValue!, &rectValue) == .success {
+                var rect = CGRect.zero
+                if AXValueGetValue(rectValue as! AXValue, .cgRect, &rect) {
+                    return convertToCocoaCoords(rect)
+                }
+            }
+        }
+        
+        // Fallback to element position
         var positionRef: CFTypeRef?
         var sizeRef: CFTypeRef?
         
@@ -71,13 +84,24 @@ class AccessibilityMonitor {
         }
         
         if position != .zero || size != .zero {
-            // Convert to Cocoa coordinates (screen-based, bottom-left origin)
-            if let screen = NSScreen.main {
-                let y = screen.frame.height - position.y - size.height
-                return NSRect(x: position.x, y: y, width: size.width, height: size.height)
-            }
+            return convertToCocoaCoords(CGRect(origin: position, size: size))
         }
         
         return nil
+    }
+    
+    private func convertToCocoaCoords(_ rect: CGRect) -> NSRect {
+        // Accessibility coordinates are top-left origin, screen-based.
+        // AppKit coordinates are bottom-left origin.
+        // We need to find which screen this rect is on to correctly convert Y.
+        // Or more simply, use the first screen's height if we assume global coordinates.
+        
+        let screens = NSScreen.screens
+        guard let primaryScreen = screens.first else { return rect }
+        
+        // In macOS, the primary screen (index 0) defines the coordinate system.
+        // Its Y=0 is at the bottom.
+        let y = primaryScreen.frame.height - rect.origin.y - rect.size.height
+        return NSRect(x: rect.origin.x, y: y, width: rect.size.width, height: rect.size.height)
     }
 }
