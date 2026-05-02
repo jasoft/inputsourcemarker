@@ -49,6 +49,7 @@ class HUDWindow: NSPanel {
     private var fadeOutWorkItem: DispatchWorkItem?
     
     func show(text: String, at frame: NSRect?) {
+        print("HUD show request: \(text) at frame \(String(describing: frame))")
         label.stringValue = text
         
         // Cancel existing fade-out
@@ -69,10 +70,10 @@ class HUDWindow: NSPanel {
                 height: windowHeight
             )
         } else {
-            if let screen = NSScreen.main {
+            if let screen = NSScreen.main ?? NSScreen.screens.first {
                 targetFrame = NSRect(
-                    x: (screen.frame.width - windowWidth) / 2,
-                    y: screen.frame.height * 0.2,
+                    x: screen.frame.origin.x + (screen.frame.width - windowWidth) / 2,
+                    y: screen.frame.origin.y + screen.frame.height * 0.2,
                     width: windowWidth,
                     height: windowHeight
                 )
@@ -81,14 +82,14 @@ class HUDWindow: NSPanel {
             }
         }
         
+        print("HUD target frame: \(targetFrame)")
         self.setFrame(targetFrame, display: true)
         self.alphaValue = 1.0
-        if !self.isVisible {
-            self.orderFront(nil)
-        }
+        self.orderFrontRegardless()
         
         // Schedule fade out after 1 second
         let workItem = DispatchWorkItem { [weak self] in
+            print("HUD fading out...")
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = 0.5
                 context.allowsImplicitAnimation = true
@@ -96,6 +97,7 @@ class HUDWindow: NSPanel {
             } completionHandler: {
                 if self?.alphaValue == 0 {
                     self?.orderOut(nil)
+                    print("HUD ordered out.")
                 }
             }
         }

@@ -98,17 +98,13 @@ class AccessibilityMonitor {
     }
     
     private func convertToCocoaCoords(_ rect: CGRect) -> NSRect {
-        // Accessibility coordinates are top-left origin, screen-based.
-        // AppKit coordinates are bottom-left origin.
-        // We need to find which screen this rect is on to correctly convert Y.
-        // Or more simply, use the first screen's height if we assume global coordinates.
-        
         let screens = NSScreen.screens
         guard let primaryScreen = screens.first else { return rect }
         
-        // In macOS, the primary screen (index 0) defines the coordinate system.
-        // Its Y=0 is at the bottom.
         let y = primaryScreen.frame.height - rect.origin.y - rect.size.height
-        return NSRect(x: rect.origin.x, y: y, width: rect.size.width, height: rect.size.height)
+        let result = NSRect(x: rect.origin.x, y: y, width: rect.size.width, height: rect.size.height)
+        
+        print("Coord conversion: AX \(rect) -> Cocoa \(result) (Screen height: \(primaryScreen.frame.height))")
+        return result
     }
 }
