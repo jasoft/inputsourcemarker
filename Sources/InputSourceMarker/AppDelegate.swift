@@ -11,6 +11,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, InputSourceMonitorDelegate, 
     private var lastShowTime: Date = Date.distantPast
     
     func applicationDidFinishLaunching(_ notification: Notification) {
+        print("Application did finish launching.")
         setupStatusItem()
         
         hudWindow = HUDWindow()
@@ -20,6 +21,13 @@ class AppDelegate: NSObject, NSApplicationDelegate, InputSourceMonitorDelegate, 
         
         accessibilityMonitor = AccessibilityMonitor()
         accessibilityMonitor.delegate = self
+        
+        print("Monitors initialized.")
+        
+        // Initial show to let user know it's working
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            self?.inputSourceMonitor.notifyCurrentInputSource()
+        }
     }
     
     private func setupStatusItem() {
