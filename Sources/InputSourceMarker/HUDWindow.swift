@@ -46,8 +46,13 @@ class HUDWindow: NSPanel {
         ])
     }
     
+    private var fadeOutWorkItem: DispatchWorkItem?
+    
     func show(text: String, at frame: NSRect?) {
         label.stringValue = text
+        
+        // Cancel existing fade-out
+        fadeOutWorkItem?.cancel()
         
         // Update window size to fit text
         let size = label.intrinsicContentSize
@@ -57,7 +62,6 @@ class HUDWindow: NSPanel {
         var targetFrame: NSRect
         
         if let elementFrame = frame {
-            // Position at bottom-right of the element
             targetFrame = NSRect(
                 x: elementFrame.maxX - windowWidth,
                 y: elementFrame.minY - windowHeight - 5,
@@ -65,7 +69,6 @@ class HUDWindow: NSPanel {
                 height: windowHeight
             )
         } else {
-            // Default center of main screen if no element found
             if let screen = NSScreen.main {
                 targetFrame = NSRect(
                     x: (screen.frame.width - windowWidth) / 2,
@@ -80,10 +83,12 @@ class HUDWindow: NSPanel {
         
         self.setFrame(targetFrame, display: true)
         self.alphaValue = 1.0
-        self.makeKeyAndOrderFront(nil)
+        if !self.isVisible {
+            self.orderFront(nil)
+        }
         
-        // Fade out after 1 second
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
+        // Schedule fade out after 1 second
+        let workItem = DispatchWorkItem { [weak self] in
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = 0.5
                 context.allowsImplicitAnimation = true
@@ -94,5 +99,8 @@ class HUDWindow: NSPanel {
                 }
             }
         }
+        
+        fadeOutWorkItem = workItem
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0, execute: workItem)
     }
 }

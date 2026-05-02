@@ -41,16 +41,22 @@ class AccessibilityMonitor {
         let result = AXUIElementCopyAttributeValue(systemWide, kAXFocusedUIElementAttribute as CFString, &focusedElement)
         
         guard result == .success, let element = focusedElement as! AXUIElement? else {
-            delegate?.focusedElementChanged(frame: nil)
+            if lastFocusedElement != nil {
+                lastFocusedElement = nil
+                delegate?.focusedElementChanged(frame: nil)
+            }
             return
         }
         
-        if lastFocusedElement != element {
+        let frame = getElementFrame(element)
+        if lastFocusedElement != element || frame != lastFrame {
             lastFocusedElement = element
-            let frame = getElementFrame(element)
+            lastFrame = frame
             delegate?.focusedElementChanged(frame: frame)
         }
     }
+    
+    private var lastFrame: NSRect?
     
     func getElementFrame(_ element: AXUIElement) -> NSRect? {
         // Try to get caret position first
@@ -60,6 +66,7 @@ class AccessibilityMonitor {
             if AXUIElementCopyParameterizedAttributeValue(element, kAXBoundsForRangeParameterizedAttribute as CFString, rangeValue!, &rectValue) == .success {
                 var rect = CGRect.zero
                 if AXValueGetValue(rectValue as! AXValue, .cgRect, &rect) {
+                    print("Caret position found: \(rect)")
                     return convertToCocoaCoords(rect)
                 }
             }
