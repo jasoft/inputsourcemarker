@@ -6,18 +6,19 @@ A macOS menu bar app that shows a floating HUD with the current input source nam
 
 - lives in the menu bar, no Dock icon.
 - Requests Accessibility permissions to track focus.
-- Shows a transparent HUD near the caret/focused input box.
-- HUD automatically fades out after 1 second.
+- Shows a black HUD with white text near the caret/focused input box.
+- HUD automatically fades out after a short confirmation interval.
 - Built with Swift and Carbon/Accessibility APIs.
 
 ## How to Build and Run
 
 1. Open Terminal in the project directory.
-2. Run `swift build`.
-3. Run the executable:
+2. Run the project launcher:
    ```bash
-   ./.build/debug/InputSourceMarker
+   ./script/build_and_run.sh --verify
    ```
+   The script builds the SwiftPM target, stages `dist/InputSourceMarker.app`,
+   launches it as a menu bar app, and verifies the process is running.
 
 ## Requirements
 

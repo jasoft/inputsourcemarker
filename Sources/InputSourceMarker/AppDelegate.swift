@@ -65,7 +65,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, InputSourceMonitorDelegate, 
     // MARK: - AccessibilityMonitorDelegate
     func focusedElementChanged(frame: NSRect?) {
         currentElementFrame = frame
-        // Always notify on focus change to ensure HUD position is updated
-        inputSourceMonitor.notifyCurrentInputSource()
+        // Focus changes need to reposition the HUD even when the input source did not change.
+        if let current = inputSourceMonitor.currentInputSource() {
+            showHUD(name: current.name, force: true)
+        }
     }
 }

@@ -23,16 +23,23 @@ class InputSourceMonitor {
     }
     
     func notifyCurrentInputSource() {
-        guard let source = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue() else { return }
-        
-        if let namePtr = TISGetInputSourceProperty(source, kTISPropertyLocalizedName),
-           let idPtr = TISGetInputSourceProperty(source, kTISPropertyInputSourceID) {
-            
-            let name = Unmanaged<CFString>.fromOpaque(namePtr).takeUnretainedValue() as String
-            let id = Unmanaged<CFString>.fromOpaque(idPtr).takeUnretainedValue() as String
-            
+        if let current = currentInputSource() {
+            let name = current.name
+            let id = current.id
             print("Current input source: \(name) (\(id))")
             delegate?.inputSourceChanged(to: name, id: id)
         }
+    }
+
+    func currentInputSource() -> (name: String, id: String)? {
+        guard let source = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue(),
+              let namePtr = TISGetInputSourceProperty(source, kTISPropertyLocalizedName),
+              let idPtr = TISGetInputSourceProperty(source, kTISPropertyInputSourceID) else {
+            return nil
+        }
+
+        let name = Unmanaged<CFString>.fromOpaque(namePtr).takeUnretainedValue() as String
+        let id = Unmanaged<CFString>.fromOpaque(idPtr).takeUnretainedValue() as String
+        return (name, id)
     }
 }
