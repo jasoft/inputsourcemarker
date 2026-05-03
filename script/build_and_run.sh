@@ -8,13 +8,14 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BUILD_CONFIG="debug"
 DIST_DIR="$ROOT_DIR/dist"
 APP_BUNDLE="$DIST_DIR/$APP_NAME.app"
+SYSTEM_APP_PATH="/Applications/$APP_NAME.app"
 EXECUTABLE="$ROOT_DIR/.build/$BUILD_CONFIG/$PRODUCT_NAME"
 
 usage() {
   cat <<'EOF'
 Usage: script/build_and_run.sh [--verify] [--logs]
 
-Builds InputSourceMarker, stages a local .app bundle, and launches it.
+Builds InputSourceMarker, stages a local .app bundle, copies it to /Applications, and launches it.
 EOF
 }
 
@@ -84,7 +85,12 @@ EOF
 
 codesign --force --deep --sign - "$APP_BUNDLE"
 
-/usr/bin/open -n "$APP_BUNDLE"
+echo "Installing to /Applications..."
+rm -rf "$SYSTEM_APP_PATH"
+cp -R "$APP_BUNDLE" "$SYSTEM_APP_PATH"
+
+echo "Launching from $SYSTEM_APP_PATH..."
+/usr/bin/open -n "$SYSTEM_APP_PATH"
 
 if [[ "$VERIFY" -eq 1 ]]; then
   for _ in {1..20}; do
