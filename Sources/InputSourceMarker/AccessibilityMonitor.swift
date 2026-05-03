@@ -54,7 +54,7 @@ class AccessibilityMonitor {
             return
         }
         
-        let frame = getCaretFrame(element)
+        let frame = getCaretFrame(element) ?? getTextInputFallbackFrame(element)
 
         if forceNotify || frame != lastFrame {
             lastFocusedElement = element
@@ -82,6 +82,80 @@ class AccessibilityMonitor {
         }
 
         return nil
+    }
+
+    private func getTextInputFallbackFrame(_ element: AXUIElement) -> NSRect? {
+        guard isTextInputElement(element), let frame = getElementFrame(element) else {
+            return nil
+        }
+
+        return caretLikeFrame(in: frame)
+    }
+
+    private func isTextInputElement(_ element: AXUIElement) -> Bool {
+        guard let role = stringAttribute(kAXRoleAttribute, of: element) else {
+            return false
+        }
+
+        let textRoles = [
+            kAXTextAreaRole as String,
+            kAXTextFieldRole as String,
+            kAXComboBoxRole as String
+        ]
+
+        guard textRoles.contains(role) else {
+            return false
+        }
+
+        return supportsSelectedTextRange(element)
+    }
+
+    private func supportsSelectedTextRange(_ element: AXUIElement) -> Bool {
+        var rangeValue: CFTypeRef?
+        return AXUIElementCopyAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, &rangeValue) == .success
+    }
+
+    private func stringAttribute(_ attribute: String, of element: AXUIElement) -> String? {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success else {
+            return nil
+        }
+
+        return value as? String
+    }
+
+    private func getElementFrame(_ element: AXUIElement) -> NSRect? {
+        var positionRef: CFTypeRef?
+        var sizeRef: CFTypeRef?
+
+        guard AXUIElementCopyAttributeValue(element, kAXPositionAttribute as CFString, &positionRef) == .success,
+              AXUIElementCopyAttributeValue(element, kAXSizeAttribute as CFString, &sizeRef) == .success,
+              let positionValue = positionRef,
+              let sizeValue = sizeRef else {
+            return nil
+        }
+
+        var position = CGPoint.zero
+        var size = CGSize.zero
+        guard AXValueGetValue(positionValue as! AXValue, .cgPoint, &position),
+              AXValueGetValue(sizeValue as! AXValue, .cgSize, &size),
+              size.width > 0,
+              size.height > 0 else {
+            return nil
+        }
+
+        return convertToCocoaCoords(CGRect(origin: position, size: size))
+    }
+
+    private func caretLikeFrame(in elementFrame: NSRect) -> NSRect? {
+        guard elementFrame.width <= 1600, elementFrame.height <= 240 else {
+            return nil
+        }
+
+        let insetX = min(max(elementFrame.width * 0.02, 6), 16)
+        let caretHeight = min(max(elementFrame.height * 0.7, 16), 28)
+        let caretY = elementFrame.midY - caretHeight / 2
+        return NSRect(x: elementFrame.minX + insetX, y: caretY, width: 1, height: caretHeight)
     }
     
     private func convertToCocoaCoords(_ rect: CGRect) -> NSRect {
