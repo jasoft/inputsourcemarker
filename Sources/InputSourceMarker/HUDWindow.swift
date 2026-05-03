@@ -57,7 +57,7 @@ class HUDWindow: NSPanel {
             return
         }
 
-        print("HUD show request: \(text) at frame \(String(describing: frame))")
+        DebugLog.debug("HUD show request text=\(text) anchor=\(String(describing: frame))")
         label.stringValue = text
         
         // Cancel existing fade-out
@@ -73,14 +73,14 @@ class HUDWindow: NSPanel {
             screens: NSScreen.screens
         )
         
-        print("HUD target frame: \(targetFrame)")
+        DebugLog.debug("HUD target frame=\(targetFrame)")
         self.setFrame(targetFrame, display: true)
         self.alphaValue = 1.0
         self.orderFrontRegardless()
         
         // Keep the marker visible long enough to confirm position after focus/caret moves.
         let workItem = DispatchWorkItem { [weak self] in
-            print("HUD fading out...")
+            DebugLog.debug("HUD fading out")
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = 0.5
                 context.allowsImplicitAnimation = true
@@ -88,7 +88,7 @@ class HUDWindow: NSPanel {
             } completionHandler: {
                 if self?.alphaValue == 0 {
                     self?.orderOut(nil)
-                    print("HUD ordered out.")
+                    DebugLog.debug("HUD ordered out")
                 }
             }
         }

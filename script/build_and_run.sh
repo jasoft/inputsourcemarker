@@ -52,8 +52,9 @@ fi
 swift build
 
 rm -rf "$APP_BUNDLE"
-mkdir -p "$APP_BUNDLE/Contents/MacOS"
+mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
 cp "$EXECUTABLE" "$APP_BUNDLE/Contents/MacOS/$APP_NAME"
+cp "$ROOT_DIR/Resources/AppIcon.icns" "$APP_BUNDLE/Contents/Resources/AppIcon.icns"
 
 cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -67,6 +68,8 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
   <string>$BUNDLE_ID</string>
   <key>CFBundleName</key>
   <string>$APP_NAME</string>
+  <key>CFBundleIconFile</key>
+  <string>AppIcon</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>LSMinimumSystemVersion</key>
@@ -79,6 +82,8 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
 </plist>
 EOF
 
+codesign --force --deep --sign - "$APP_BUNDLE"
+
 /usr/bin/open -n "$APP_BUNDLE"
 
 if [[ "$VERIFY" -eq 1 ]]; then
@@ -89,6 +94,8 @@ if [[ "$VERIFY" -eq 1 ]]; then
     fi
     sleep 0.2
   done
+  pgrep -x "$APP_NAME" >/dev/null
+  sleep 1
   pgrep -x "$APP_NAME" >/dev/null
 fi
 

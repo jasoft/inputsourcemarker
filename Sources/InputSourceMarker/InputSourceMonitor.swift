@@ -26,7 +26,7 @@ class InputSourceMonitor {
         if let current = currentInputSource() {
             let name = current.name
             let id = current.id
-            print("Current input source: \(name) (\(id))")
+            DebugLog.info("Current input source name=\(name) id=\(id)")
             delegate?.inputSourceChanged(to: name, id: id)
         }
     }

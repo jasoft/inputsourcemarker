@@ -8,6 +8,8 @@ A macOS menu bar app that shows a floating HUD with the current input source nam
 - Requests Accessibility permissions to track focus.
 - Shows a black HUD with white text near the caret/focused input box.
 - Automatically switches to the configured default input source when you switch apps.
+- Writes detailed debug logs for app activation, default input switching, focused window/AX role detection, and HUD show/hide reasons.
+- Stages an app icon from `Resources/AppIcon.icns` into the local app bundle.
 - HUD automatically fades out after a short confirmation interval.
 - Built with Swift and Carbon/Accessibility APIs.
 
@@ -39,6 +41,15 @@ default_input_source_id = "com.tencent.inputmethod.wetype.pinyin"
    ```
    The script builds the SwiftPM target, stages `dist/InputSourceMarker.app`,
    launches it as a menu bar app, and verifies the process is running.
+
+3. To inspect runtime decisions:
+   ```bash
+   ./script/build_and_run.sh --logs
+   ```
+   Logs include non-default input source switching, detected app/window, focused
+   AX role/subrole, caret detection method, and the exact HUD show/hide reason.
+   The same app-specific lines are also appended to
+   `~/Library/Logs/InputSourceMarker/debug.log`.
 
 ## Requirements
 

@@ -4,28 +4,37 @@ import Foundation
 final class InputSourceSwitcher {
     private var pendingWorkItem: DispatchWorkItem?
 
-    func switchToDefault(from config: AppConfig) {
-        guard config.general.autoSwitchDefaultOnAppActivation else { return }
+    func switchToDefault(from config: AppConfig, appName: String? = nil, bundleIdentifier: String? = nil) {
+        guard config.general.autoSwitchDefaultOnAppActivation else {
+            DebugLog.debug("Default input source switch disabled app=\(appName ?? "unknown") bundle=\(bundleIdentifier ?? "unknown")")
+            return
+        }
 
         let target = config.general.defaultInputModeID.flatMap(resolveInputSourceByModeID)
             ?? resolveInputSourceBySourceID(config.general.defaultInputSourceID)
 
         guard let target else {
-            print("No input source found for configured default: \(config.general.defaultInputSourceID)")
+            DebugLog.warning("No input source found for configured default sourceID=\(config.general.defaultInputSourceID) modeID=\(config.general.defaultInputModeID ?? "nil")")
             return
         }
 
         if let current = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue(),
            inputSourceID(current) == inputSourceID(target),
            inputModeID(current) == inputModeID(target) {
+            DebugLog.debug("Default input source already active app=\(appName ?? "unknown") bundle=\(bundleIdentifier ?? "unknown") sourceID=\(inputSourceID(current) ?? "nil") modeID=\(inputModeID(current) ?? "nil")")
             return
         }
 
         pendingWorkItem?.cancel()
+        let targetSourceID = inputSourceID(target) ?? "nil"
+        let targetModeID = inputModeID(target) ?? "nil"
+        DebugLog.info("Non-default input source detected; switching app=\(appName ?? "unknown") bundle=\(bundleIdentifier ?? "unknown") targetSourceID=\(targetSourceID) targetModeID=\(targetModeID)")
         let workItem = DispatchWorkItem {
             let status = TISSelectInputSource(target)
             if status != noErr {
-                print("TISSelectInputSource failed with status \(status)")
+                DebugLog.warning("TISSelectInputSource failed status=\(status) targetSourceID=\(targetSourceID) targetModeID=\(targetModeID)")
+            } else {
+                DebugLog.info("TISSelectInputSource succeeded targetSourceID=\(targetSourceID) targetModeID=\(targetModeID)")
             }
         }
 

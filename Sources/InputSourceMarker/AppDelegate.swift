@@ -13,9 +13,11 @@ class AppDelegate: NSObject, NSApplicationDelegate, InputSourceMonitorDelegate, 
     private var lastShowTime: Date = Date.distantPast
     
     func applicationDidFinishLaunching(_ notification: Notification) {
-        print("Application did finish launching.")
+        DebugLog.info("Application did finish launching.")
+        DebugLog.info("Debug log file=\(DebugLog.logFilePath)")
         config = AppConfig.load()
-        print("Configuration loaded from: \(config.loadedFrom ?? "built-in defaults")")
+        DebugLog.info("Configuration loaded from: \(config.loadedFrom ?? "built-in defaults")")
+        DebugLog.info("Default input source id=\(config.general.defaultInputSourceID) mode=\(config.general.defaultInputModeID ?? "nil") autoSwitch=\(config.general.autoSwitchDefaultOnAppActivation)")
 
         setupStatusItem()
         
@@ -27,7 +29,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, InputSourceMonitorDelegate, 
         accessibilityMonitor = AccessibilityMonitor()
         accessibilityMonitor.delegate = self
         
-        print("Monitors initialized.")
+        DebugLog.info("Monitors initialized.")
         setupAppActivationObserver()
     }
 
@@ -43,7 +45,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, InputSourceMonitorDelegate, 
                 return
             }
 
-            self.inputSourceSwitcher.switchToDefault(from: self.config)
+            DebugLog.info("App activation detected app=\(app.localizedName ?? "unknown") bundle=\(app.bundleIdentifier ?? "unknown") pid=\(app.processIdentifier)")
+            self.inputSourceSwitcher.switchToDefault(from: self.config, appName: app.localizedName, bundleIdentifier: app.bundleIdentifier)
         }
     }
     
@@ -64,6 +67,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, InputSourceMonitorDelegate, 
         let now = Date()
         // Throttle: don't show more than once every 0.3 seconds unless forced
         if !force && now.timeIntervalSince(lastShowTime) < 0.3 {
+            DebugLog.debug("HUD suppressed by throttle inputSource=\(name)")
             return
         }
         
@@ -74,21 +78,24 @@ class AppDelegate: NSObject, NSApplicationDelegate, InputSourceMonitorDelegate, 
     // MARK: - InputSourceMonitorDelegate
     func inputSourceChanged(to name: String, id: String) {
         if id != lastInputSourceID {
+            DebugLog.info("Input source changed previous=\(lastInputSourceID ?? "nil") current=\(name) id=\(id)")
             lastInputSourceID = id
-            accessibilityMonitor.updateFocusedElement(forceNotify: true)
+            accessibilityMonitor.updateFocusedElement(trigger: "input-source-changed id=\(id)", forceNotify: true)
         }
     }
     
     // MARK: - AccessibilityMonitorDelegate
-    func focusedElementChanged(frame: NSRect?) {
-        currentElementFrame = frame
-        guard frame != nil else {
+    func focusedElementChanged(_ context: FocusContext) {
+        currentElementFrame = context.frame
+        guard context.shouldShow, context.frame != nil else {
+            DebugLog.debug("HUD hidden reason=\(context.reason) trigger=\(context.trigger) app=\(context.appName) window=\(context.windowTitle ?? "nil") role=\(context.role ?? "nil")")
             hudWindow.hideImmediately()
             return
         }
 
         // Focus changes need to reposition the HUD even when the input source did not change.
         if let current = inputSourceMonitor.currentInputSource() {
+            DebugLog.info("HUD will show inputSource=\(current.name) reason=\(context.reason) trigger=\(context.trigger) app=\(context.appName) window=\(context.windowTitle ?? "nil")")
             showHUD(name: current.name, force: true)
         }
     }
