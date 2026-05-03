@@ -52,6 +52,11 @@ class HUDWindow: NSPanel {
     private var fadeOutWorkItem: DispatchWorkItem?
     
     func show(text: String, at frame: NSRect?) {
+        guard frame != nil else {
+            hideImmediately()
+            return
+        }
+
         print("HUD show request: \(text) at frame \(String(describing: frame))")
         label.stringValue = text
         
@@ -90,6 +95,13 @@ class HUDWindow: NSPanel {
         
         fadeOutWorkItem = workItem
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.5, execute: workItem)
+    }
+
+    func hideImmediately() {
+        fadeOutWorkItem?.cancel()
+        fadeOutWorkItem = nil
+        alphaValue = 0.0
+        orderOut(nil)
     }
 
     static func targetFrame(forHUDSize size: NSSize, near elementFrame: NSRect?, screens: [NSScreen]) -> NSRect {

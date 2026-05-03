@@ -23,11 +23,6 @@ class AppDelegate: NSObject, NSApplicationDelegate, InputSourceMonitorDelegate, 
         accessibilityMonitor.delegate = self
         
         print("Monitors initialized.")
-        
-        // Initial show to let user know it's working
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
-            self?.inputSourceMonitor.notifyCurrentInputSource()
-        }
     }
     
     private func setupStatusItem() {
@@ -58,13 +53,18 @@ class AppDelegate: NSObject, NSApplicationDelegate, InputSourceMonitorDelegate, 
     func inputSourceChanged(to name: String, id: String) {
         if id != lastInputSourceID {
             lastInputSourceID = id
-            showHUD(name: name, force: true)
+            accessibilityMonitor.updateFocusedElement(forceNotify: true)
         }
     }
     
     // MARK: - AccessibilityMonitorDelegate
     func focusedElementChanged(frame: NSRect?) {
         currentElementFrame = frame
+        guard frame != nil else {
+            hudWindow.hideImmediately()
+            return
+        }
+
         // Focus changes need to reposition the HUD even when the input source did not change.
         if let current = inputSourceMonitor.currentInputSource() {
             showHUD(name: current.name, force: true)

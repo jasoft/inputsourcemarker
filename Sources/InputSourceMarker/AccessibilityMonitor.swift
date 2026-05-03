@@ -31,48 +31,32 @@ class AccessibilityMonitor {
         }
         
         if let mouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] _ in
-            DispatchQueue.main.async {
-                self?.updateFocusedElement(forceNotify: true, preferMouseFallback: true)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                self?.updateFocusedElement(forceNotify: true)
             }
         }) {
             eventMonitors.append(mouseMonitor)
         }
 
-        if let keyMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.keyUp], handler: { [weak self] _ in
-            DispatchQueue.main.async {
-                self?.updateFocusedElement(forceNotify: true)
-            }
-        }) {
-            eventMonitors.append(keyMonitor)
-        }
-
-        // Timer for polling focus change as AXObserver can be finicky across apps
-        Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
-            self?.updateFocusedElement()
-        }
     }
     
-    func updateFocusedElement(forceNotify: Bool = false, preferMouseFallback: Bool = false) {
+    func updateFocusedElement(forceNotify: Bool = false) {
         let systemWide = AXUIElementCreateSystemWide()
         var focusedElement: CFTypeRef?
         let result = AXUIElementCopyAttributeValue(systemWide, kAXFocusedUIElementAttribute as CFString, &focusedElement)
         
         guard result == .success, let element = focusedElement as! AXUIElement? else {
-            let frame = fallbackFrameAtMouseLocation()
-            if forceNotify || lastFocusedElement != nil || frame != lastFrame {
+            if forceNotify || lastFocusedElement != nil || lastFrame != nil {
                 lastFocusedElement = nil
-                lastFrame = frame
-                delegate?.focusedElementChanged(frame: frame)
+                lastFrame = nil
+                delegate?.focusedElementChanged(frame: nil)
             }
             return
         }
         
-        var frame = getElementFrame(element)
-        if preferMouseFallback, shouldPreferMouseFallback(over: frame) {
-            frame = fallbackFrameAtMouseLocation()
-        }
+        let frame = getCaretFrame(element)
 
-        if forceNotify || lastFocusedElement != element || frame != lastFrame {
+        if forceNotify || frame != lastFrame {
             lastFocusedElement = element
             lastFrame = frame
             delegate?.focusedElementChanged(frame: frame)
@@ -81,59 +65,27 @@ class AccessibilityMonitor {
     
     private var lastFrame: NSRect?
     
-    func getElementFrame(_ element: AXUIElement) -> NSRect? {
-        // Try to get caret position first
+    func getCaretFrame(_ element: AXUIElement) -> NSRect? {
         var rangeValue: CFTypeRef?
         if AXUIElementCopyAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, &rangeValue) == .success {
             var rectValue: CFTypeRef?
             if AXUIElementCopyParameterizedAttributeValue(element, kAXBoundsForRangeParameterizedAttribute as CFString, rangeValue!, &rectValue) == .success {
                 var rect = CGRect.zero
                 if AXValueGetValue(rectValue as! AXValue, .cgRect, &rect) {
-                    print("Caret position found: \(rect)")
+                    guard rect.height > 0, rect != .zero else {
+                        return nil
+                    }
+
                     return convertToCocoaCoords(rect)
                 }
             }
         }
-        
-        // Fallback to element position
-        var positionRef: CFTypeRef?
-        var sizeRef: CFTypeRef?
-        
-        AXUIElementCopyAttributeValue(element, kAXPositionAttribute as CFString, &positionRef)
-        AXUIElementCopyAttributeValue(element, kAXSizeAttribute as CFString, &sizeRef)
-        
-        var position = CGPoint.zero
-        var size = CGSize.zero
-        
-        if let pos = positionRef {
-            AXValueGetValue(pos as! AXValue, .cgPoint, &position)
-        }
-        
-        if let s = sizeRef {
-            AXValueGetValue(s as! AXValue, .cgSize, &size)
-        }
-        
-        if position != .zero || size != .zero {
-            return convertToCocoaCoords(CGRect(origin: position, size: size))
-        }
-        
+
         return nil
-    }
-
-    private func shouldPreferMouseFallback(over frame: NSRect?) -> Bool {
-        guard let frame else { return true }
-        return frame.width > 80 || frame.height > 40
-    }
-
-    private func fallbackFrameAtMouseLocation() -> NSRect {
-        let point = NSEvent.mouseLocation
-        return NSRect(x: point.x, y: point.y, width: 1, height: 18)
     }
     
     private func convertToCocoaCoords(_ rect: CGRect) -> NSRect {
-        let result = Self.convertAXRectToCocoa(rect, screens: NSScreen.screens)
-        print("Coord conversion: AX \(rect) -> Cocoa \(result)")
-        return result
+        Self.convertAXRectToCocoa(rect, screens: NSScreen.screens)
     }
 
     static func convertAXRectToCocoa(_ rect: CGRect, screens: [NSScreen]) -> NSRect {
