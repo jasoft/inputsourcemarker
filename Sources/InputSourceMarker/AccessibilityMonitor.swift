@@ -66,6 +66,37 @@ class AccessibilityMonitor {
     private var lastFrame: NSRect?
     
     func getCaretFrame(_ element: AXUIElement) -> NSRect? {
+        if let rect = getWebCaretFrame(element) {
+            return rect
+        }
+
+        return getNativeCaretFrame(element)
+    }
+
+    private func getWebCaretFrame(_ element: AXUIElement) -> NSRect? {
+        var rangeValue: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, "AXSelectedTextMarkerRange" as CFString, &rangeValue) == .success,
+              let rangeValue else {
+            return nil
+        }
+
+        var rectValue: CFTypeRef?
+        guard AXUIElementCopyParameterizedAttributeValue(element, "AXBoundsForTextMarkerRange" as CFString, rangeValue, &rectValue) == .success,
+              let rectValue else {
+            return nil
+        }
+
+        var rect = CGRect.zero
+        guard AXValueGetValue(rectValue as! AXValue, .cgRect, &rect),
+              rect.height > 0,
+              rect != .zero else {
+            return nil
+        }
+
+        return convertToCocoaCoords(rect)
+    }
+
+    private func getNativeCaretFrame(_ element: AXUIElement) -> NSRect? {
         var rangeValue: CFTypeRef?
         if AXUIElementCopyAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, &rangeValue) == .success {
             var rectValue: CFTypeRef?
@@ -125,6 +156,25 @@ class AccessibilityMonitor {
     }
 
     private func getElementFrame(_ element: AXUIElement) -> NSRect? {
+        if let parent = parentScrollArea(of: element), let parentFrame = getOwnFrame(parent) {
+            return parentFrame
+        }
+
+        return getOwnFrame(element)
+    }
+
+    private func parentScrollArea(of element: AXUIElement) -> AXUIElement? {
+        var parentRef: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, kAXParentAttribute as CFString, &parentRef) == .success,
+              let parent = parentRef as! AXUIElement?,
+              stringAttribute(kAXRoleAttribute, of: parent) == kAXScrollAreaRole as String else {
+            return nil
+        }
+
+        return parent
+    }
+
+    private func getOwnFrame(_ element: AXUIElement) -> NSRect? {
         var positionRef: CFTypeRef?
         var sizeRef: CFTypeRef?
 

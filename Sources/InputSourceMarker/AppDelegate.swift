@@ -5,6 +5,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, InputSourceMonitorDelegate, 
     private var inputSourceMonitor: InputSourceMonitor!
     private var accessibilityMonitor: AccessibilityMonitor!
     private var hudWindow: HUDWindow!
+    private var config: AppConfig!
+    private let inputSourceSwitcher = InputSourceSwitcher()
     
     private var currentElementFrame: NSRect?
     private var lastInputSourceID: String?
@@ -12,6 +14,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, InputSourceMonitorDelegate, 
     
     func applicationDidFinishLaunching(_ notification: Notification) {
         print("Application did finish launching.")
+        config = AppConfig.load()
+        print("Configuration loaded from: \(config.loadedFrom ?? "built-in defaults")")
+
         setupStatusItem()
         
         hudWindow = HUDWindow()
@@ -23,6 +28,23 @@ class AppDelegate: NSObject, NSApplicationDelegate, InputSourceMonitorDelegate, 
         accessibilityMonitor.delegate = self
         
         print("Monitors initialized.")
+        setupAppActivationObserver()
+    }
+
+    private func setupAppActivationObserver() {
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            guard let self,
+                  let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+                  app.bundleIdentifier != Bundle.main.bundleIdentifier else {
+                return
+            }
+
+            self.inputSourceSwitcher.switchToDefault(from: self.config)
+        }
     }
     
     private func setupStatusItem() {

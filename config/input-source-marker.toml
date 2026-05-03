@@ -1,0 +1,12 @@
+# InputSourceMarker configuration.
+
+[general]
+# When true, switching to another app automatically selects default_input_source_id.
+auto_switch_default_on_app_activation = true
+
+# Current default: WeChat Input Method.
+default_input_source_id = "com.tencent.inputmethod.wetype.pinyin"
+
+# Optional. If set, this is tried before default_input_source_id.
+# default_input_mode_id = ""
+
