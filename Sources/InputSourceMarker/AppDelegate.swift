@@ -12,6 +12,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, InputSourceMonitorDelegate, 
     private var lastInputSourceID: String?
     private var lastShowTime: Date = Date.distantPast
     
+    // Track where we last showed the HUD to avoid repetitive flashing
+    private var lastShownAppPID: pid_t?
+    private var lastShownInputSourceID: String?
+    
     func applicationDidFinishLaunching(_ notification: Notification) {
         DebugLog.info("Application did finish launching.")
         DebugLog.info("Debug log file=\(DebugLog.logFilePath)")
@@ -90,13 +94,25 @@ class AppDelegate: NSObject, NSApplicationDelegate, InputSourceMonitorDelegate, 
         guard context.shouldShow, context.frame != nil else {
             DebugLog.debug("HUD hidden reason=\(context.reason) trigger=\(context.trigger) app=\(context.appName) window=\(context.windowTitle ?? "nil") role=\(context.role ?? "nil")")
             hudWindow.hideImmediately()
+            // Reset tracking when focus is lost or HUD should not show, 
+            // so it can show again if focus is regained (optional, but let's keep it sticky per app activation for now as per user request)
             return
         }
 
         // Focus changes need to reposition the HUD even when the input source did not change.
         if let current = inputSourceMonitor.currentInputSource() {
-            DebugLog.info("HUD will show inputSource=\(current.name) reason=\(context.reason) trigger=\(context.trigger) app=\(context.appName) window=\(context.windowTitle ?? "nil")")
-            showHUD(name: current.name, force: true)
+            let currentPID = context.processIdentifier
+            let currentID = current.id
+            
+            // Only show if the App changed OR the Input Source changed
+            if currentPID != lastShownAppPID || currentID != lastShownInputSourceID {
+                DebugLog.info("HUD will show (triggering change) inputSource=\(current.name) reason=\(context.reason) trigger=\(context.trigger) app=\(context.appName) window=\(context.windowTitle ?? "nil")")
+                showHUD(name: current.name, force: true)
+                lastShownAppPID = currentPID
+                lastShownInputSourceID = currentID
+            } else {
+                DebugLog.debug("HUD suppressed: already shown for app=\(context.appName) pid=\(currentPID) inputSource=\(current.name)")
+            }
         }
     }
 }

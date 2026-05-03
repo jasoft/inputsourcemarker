@@ -15,3 +15,14 @@
 ## 构建流程优化
 - 修改了 `script/build_and_run.sh`，在构建完成后自动将应用复制到 `/Applications` 目录。
 - 运行命令改为从 `/Applications` 启动。
+
+### 2. 打字时提示器重复显示
+- **现象**: 在输入框内打字时，HUD 会随着光标移动频繁刷新，产生视觉干扰。
+- **原因分析**: 
+  - 应用监听了全局键盘事件（`key-down`），每次按键都会触发焦点检测。
+  - `AccessibilityMonitor` 在检测到光标微调或收到按键触发时，会强制通知 `AppDelegate`。
+  - `AppDelegate` 原本没有过滤同一 App 内的重复请求。
+- **解决方案**:
+  - 在 `AppDelegate` 中引入 `lastShownAppPID` 和 `lastShownInputSourceID`。
+  - 只有在 **切换了 App** 或 **切换了输入法** 时，才在第一次获得焦点时显示一次 HUD。
+  - 在同一个 App 内使用同一个输入法持续输入时，不再重复触发 HUD。
