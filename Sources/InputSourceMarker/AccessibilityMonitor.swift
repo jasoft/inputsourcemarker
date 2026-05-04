@@ -16,6 +16,7 @@ struct FocusContext {
 
 protocol AccessibilityMonitorDelegate: AnyObject {
     func focusedElementChanged(_ context: FocusContext)
+    func accessibilityMonitorDidReceiveKeyEvent()
 }
 
 class AccessibilityMonitor {
@@ -80,7 +81,7 @@ class AccessibilityMonitor {
 
         if let keyMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.keyDown], handler: { [weak self] event in
             DispatchQueue.main.async {
-                self?.updateFocusedElement(trigger: "key-down keyCode=\(event.keyCode)", forceNotify: true)
+                self?.delegate?.accessibilityMonitorDidReceiveKeyEvent()
             }
         }) {
             eventMonitors.append(keyMonitor)

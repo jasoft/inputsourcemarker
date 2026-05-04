@@ -115,4 +115,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, InputSourceMonitorDelegate, 
             }
         }
     }
+
+    func accessibilityMonitorDidReceiveKeyEvent() {
+        DebugLog.debug("HUD dismissed due to key press")
+        hudWindow.hideImmediately()
+    }
 }
