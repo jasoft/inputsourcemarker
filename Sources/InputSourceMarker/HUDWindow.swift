@@ -106,24 +106,34 @@ class HUDWindow: NSPanel {
 
     static func targetFrame(forHUDSize size: NSSize, near elementFrame: NSRect?, screens: [NSScreen]) -> NSRect {
         let fallbackScreen = NSScreen.main ?? screens.first
-        let anchor = elementFrame.map { NSPoint(x: $0.midX, y: $0.minY) }
+        let anchor = elementFrame.map { NSPoint(x: $0.minX, y: $0.maxY) }
         let targetScreen = anchor.flatMap { screen(containing: $0, screens: screens) } ?? fallbackScreen
         let visibleFrame = targetScreen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 800, height: 600)
 
         let unclamped: NSRect
         if let elementFrame {
-            let belowY = elementFrame.minY - size.height - 8
-            let y = belowY >= visibleFrame.minY
-                ? belowY
-                : min(elementFrame.maxY + 8, visibleFrame.maxY - size.height)
+            // Default: Top-Left of the element
+            var x = elementFrame.minX - size.width - 4
+            var y = elementFrame.maxY + 4
+            
+            // Boundary Check: If off-screen left, move to right
+            if x < visibleFrame.minX + 4 {
+                x = elementFrame.maxX + 4
+            }
+            
+            // Boundary Check: If off-screen top, move to bottom
+            if y + size.height > visibleFrame.maxY - 4 {
+                y = elementFrame.minY - size.height - 4
+            }
 
             unclamped = NSRect(
-                x: elementFrame.midX + 8,
+                x: x,
                 y: y,
                 width: size.width,
                 height: size.height
             )
         } else {
+            // Fallback for no element frame
             unclamped = NSRect(
                 x: visibleFrame.midX - size.width / 2,
                 y: visibleFrame.minY + visibleFrame.height * 0.2,
