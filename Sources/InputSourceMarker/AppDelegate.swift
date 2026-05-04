@@ -94,8 +94,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, InputSourceMonitorDelegate, 
         guard context.shouldShow, context.frame != nil else {
             DebugLog.debug("HUD hidden reason=\(context.reason) trigger=\(context.trigger) app=\(context.appName) window=\(context.windowTitle ?? "nil") role=\(context.role ?? "nil")")
             hudWindow.hideImmediately()
-            // Reset tracking when focus is lost or HUD should not show, 
-            // so it can show again if focus is regained (optional, but let's keep it sticky per app activation for now as per user request)
+            
+            // Reset tracking when focus is lost so it can show again when focus is regained
+            lastShownAppPID = nil
+            lastShownInputSourceID = nil
             return
         }
 
@@ -104,9 +106,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, InputSourceMonitorDelegate, 
             let currentPID = context.processIdentifier
             let currentID = current.id
             
-            // Only show if the App changed OR the Input Source changed
-            if currentPID != lastShownAppPID || currentID != lastShownInputSourceID {
-                DebugLog.info("HUD will show (triggering change) inputSource=\(current.name) reason=\(context.reason) trigger=\(context.trigger) app=\(context.appName) window=\(context.windowTitle ?? "nil")")
+            // Show if:
+            // 1. Explicitly forced (e.g. mouse down or input source changed)
+            // 2. OR App changed
+            // 3. OR Input Source changed
+            if context.forceShow || currentPID != lastShownAppPID || currentID != lastShownInputSourceID {
+                DebugLog.info("HUD will show (triggering change) force=\(context.forceShow) inputSource=\(current.name) reason=\(context.reason) trigger=\(context.trigger) app=\(context.appName)")
                 showHUD(name: current.name, force: true)
                 lastShownAppPID = currentPID
                 lastShownInputSourceID = currentID

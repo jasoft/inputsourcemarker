@@ -4,6 +4,7 @@ struct FocusContext {
     let frame: NSRect?
     let inputFrame: NSRect?
     let shouldShow: Bool
+    let forceShow: Bool // Added to override suppression
     let reason: String
     let trigger: String
     let appName: String
@@ -158,6 +159,7 @@ class AccessibilityMonitor {
                 frame: nil,
                 inputFrame: nil,
                 shouldShow: false,
+                forceShow: forceNotify,
                 reason: "no focused AX element result=\(result.rawValue)",
                 trigger: trigger
             )
@@ -186,6 +188,7 @@ class AccessibilityMonitor {
             frame: frame,
             inputFrame: detection.inputFrame,
             shouldShow: shouldShow,
+            forceShow: forceNotify,
             reason: reason,
             trigger: trigger
         )
@@ -343,6 +346,7 @@ class AccessibilityMonitor {
         frame: NSRect?,
         inputFrame: NSRect?,
         shouldShow: Bool,
+        forceShow: Bool,
         reason: String,
         trigger: String
     ) -> FocusContext {
@@ -352,6 +356,7 @@ class AccessibilityMonitor {
             frame: frame,
             inputFrame: inputFrame,
             shouldShow: shouldShow,
+            forceShow: forceShow,
             reason: reason,
             trigger: trigger,
             appName: app?.localizedName ?? "unknown",
